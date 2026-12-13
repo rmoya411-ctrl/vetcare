@@ -12,14 +12,18 @@ def probar_conexion():
         connection = oracledb.connect(user=DB_USER, password=DB_PASSWORD, dsn=DB_DSN)
         print("¡Conexión exitosa a VetCare!\n")
 
-        # Ejecutar consulta usando la vista que creaste
         cursor = connection.cursor()
-        cursor.execute("SELECT * FROM vw_citas_completas")
-        
-        # Mostrar resultados
-        resultados = cursor.fetchall()
+
+        # Crear el cursor de salida para el procedimiento
+        ref_cursor = cursor.var(oracledb.CURSOR)
+
+        # Llamar al PROCEDIMIENTO ALMACENADO (sin SELECT directo)
+        cursor.callproc("sp_reporte_citas", [ref_cursor])
+
+        # Mostrar resultados devueltos por el procedimiento
         print("--- Reporte de Citas ---")
-        for fila in resultados:
+        for fila in ref_cursor:
+            # fila[0]=IdCita, fila[1]=Mascota, fila[2]=Veterinario, fila[3]=FechaHora, fila[4]=Motivo, fila[5]=Estado
             print(f"Cita: {fila[0]} | Mascota: {fila[1]} | Vet: {fila[2]} | Estado: {fila[5]}")
             
     except oracledb.Error as e:
