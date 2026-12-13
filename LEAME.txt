@@ -1,0 +1,45 @@
+
+ SISTEMA VETCARE - CLÍNICA VETERINARIA "HUELLITAS"
+ Proyecto Final - Lenguajes de Base de Datos
+ Estudiante: Randy Moya Obando
+
+
+1. DESCRIPCIÓN DEL PROYECTO
+VetCare es un sistema de gestión para la Clínica Veterinaria "Huellitas". 
+Permite administrar la información de dueños, mascotas, veterinarios, citas y tratamientos, 
+utilizando una base de datos relacional en Oracle y una interfaz gráfica desarrollada en Python.
+
+2. REQUISITOS PREVIOS PARA EJECUTAR
+- Oracle Database (XE 21c o superior) instalado y en ejecución.
+- Python 3.8 o superior instalado.
+- Librería de conexión instalada. Para ello, abrir la terminal o CMD y ejecutar:
+  pip install oracledb
+
+3. INSTRUCCIONES DE CONFIGURACIÓN DE LA BASE DE DATOS
+- Abrir Oracle SQL Developer (o SQL*Plus) y conectarse con el usuario SYSTEM.
+- Ejecutar el script de creación de tablas (incluido en el documento y en el repositorio).
+- Ejecutar el script de inserción de datos de prueba.
+- Ejecutar el script con los procedimientos almacenados, funciones, cursores y triggers.
+
+4. CONFIGURACIÓN DE LA CONEXIÓN
+En el archivo "Conexion.py", verificar que los datos de conexión coincidan con su entorno local:
+  DB_USER = "system"         
+  DB_PASSWORD = "Loquendo1" 
+  DB_DSN = "localhost:1521/XEPDB1" 
+*(Modificar la contraseña o el DSN si es necesario).*
+
+5. INSTRUCCIONES DE EJECUCIÓN
+- Ubicarse en la carpeta donde se encuentra el archivo "Conexion.py".
+- Ejecutar el archivo desde la terminal con el comando:
+  python Conexion.py
+- Se abrirá la interfaz gráfica "VetCare - Reporte de Citas".
+
+6. FUNCIONAMIENTO DE LA INTERFAZ
+La ventana cuenta con tres botones principales:
+1. "Probar Conexión a Oracle": Verifica que Python se comunique exitosamente con la base de datos.
+2. "Cargar Reporte de Citas": Ejecuta un procedimiento almacenado (PL/SQL) y muestra los datos en una tabla visual.
+3. "Salir": Cierra la aplicación de forma segura.
+
+7. REPOSITORIO GITHUB
+El código fuente completo se encuentra en:
+https://github.com/rmoya411-ctrl/vetcare
