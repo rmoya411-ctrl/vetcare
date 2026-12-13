@@ -1,9 +1,9 @@
+-- PROYECTO: VETCARE - CLÍNICA VETERINARIA "HUELLITAS"
+-- AVANCE 3: OBJETOS PL/SQL COMPLETOS
+-- ESTUDIANTE: RANDY MOYA OBANDO
 
--- PROYECTO: VETCARE - CLÍNICA HUELLITAS
--- AVANCE 2: 50% DEL CÓDIGO PL/SQL
--- PARTE 1: CREACIÓN DE LAS TABLAS (Estructura)
+-- 1. CREACIÓN DE TABLAS
 
--- Tabla de Dueños
 CREATE TABLE Dueno (
     IdDueno NUMBER PRIMARY KEY,
     Nombre VARCHAR2(100),
@@ -13,7 +13,6 @@ CREATE TABLE Dueno (
     Direccion VARCHAR2(200)
 );
 
--- Tabla de Mascotas (Relacionada con Dueño)
 CREATE TABLE Mascota (
     IdMascota NUMBER PRIMARY KEY,
     IdDueno NUMBER,
@@ -25,7 +24,6 @@ CREATE TABLE Mascota (
     CONSTRAINT fk_mascota_dueno FOREIGN KEY (IdDueno) REFERENCES Dueno(IdDueno)
 );
 
--- Tabla de Veterinarios
 CREATE TABLE Veterinario (
     IdVeterinario NUMBER PRIMARY KEY,
     Nombre VARCHAR2(100),
@@ -35,7 +33,6 @@ CREATE TABLE Veterinario (
     Correo VARCHAR2(100)
 );
 
--- Tabla de Citas (Relacionada con Mascota y Veterinario)
 CREATE TABLE Cita (
     IdCita NUMBER PRIMARY KEY,
     IdMascota NUMBER,
@@ -47,7 +44,6 @@ CREATE TABLE Cita (
     CONSTRAINT fk_cita_veterinario FOREIGN KEY (IdVeterinario) REFERENCES Veterinario(IdVeterinario)
 );
 
--- Tabla de Tratamientos (Relacionada con Cita)
 CREATE TABLE Tratamiento (
     IdTratamiento NUMBER PRIMARY KEY,
     IdCita NUMBER,
@@ -58,7 +54,6 @@ CREATE TABLE Tratamiento (
     CONSTRAINT fk_tratamiento_cita FOREIGN KEY (IdCita) REFERENCES Cita(IdCita)
 );
 
--- Tabla de Medicamentos
 CREATE TABLE Medicamento (
     IdMedicamento NUMBER PRIMARY KEY,
     Nombre VARCHAR2(100),
@@ -68,7 +63,6 @@ CREATE TABLE Medicamento (
     FechaVencimiento DATE
 );
 
--- Tabla Intermedia (Tratamiento - Medicamento)
 CREATE TABLE TratamientoMedicamento (
     IdTratamiento NUMBER,
     IdMedicamento NUMBER,
@@ -79,7 +73,8 @@ CREATE TABLE TratamientoMedicamento (
     CONSTRAINT fk_tm_medicamento FOREIGN KEY (IdMedicamento) REFERENCES Medicamento(IdMedicamento)
 );
 
--- PARTE 2: INSERTAR DATOS DE PRUEBA
+-- 2. DATOS DE PRUEBA
+
 INSERT INTO Dueno VALUES (1, 'Juan', 'Perez', '8888-1111', 'juan@email.com', 'San Jose');
 INSERT INTO Dueno VALUES (2, 'Maria', 'Lopez', '8888-2222', 'maria@email.com', 'Alajuela');
 
@@ -97,15 +92,13 @@ INSERT INTO Cita VALUES (2, 2, 2, SYSTIMESTAMP, 'Problema de piel', 'Programada'
 
 COMMIT;
 
+-- 3. FUNCIÓN: CALCULAR EDAD DE LA MASCOTA
 
--- PARTE 3: PROGRAMACIÓN PL/SQL
-
--- 1. FUNCIÓN: Calcula la edad de la mascota
-CREATE OR REPLACE FUNCTION fn_edad_mascota (p_id_mascota NUMBER) 
+CREATE OR REPLACE FUNCTION fn_edad_mascota (p_id_mascota NUMBER)
 RETURN NUMBER IS
     v_edad NUMBER;
 BEGIN
-    SELECT TRUNC(MONTHS_BETWEEN(SYSDATE, FechaNacimiento) / 12) 
+    SELECT TRUNC(MONTHS_BETWEEN(SYSDATE, FechaNacimiento) / 12)
     INTO v_edad
     FROM Mascota WHERE IdMascota = p_id_mascota;
     RETURN v_edad;
@@ -114,25 +107,115 @@ EXCEPTION
 END;
 /
 
--- 2. PROCEDIMIENTO: Inserta un nuevo dueño
-CREATE OR REPLACE PROCEDURE sp_insertar_dueno (
-    p_id NUMBER, p_nombre VARCHAR2, p_apellido VARCHAR2, p_tel VARCHAR2, p_correo VARCHAR2, p_dir VARCHAR2
-) IS
+-- 4. FUNCIÓN: CONTAR TRATAMIENTOS DE UNA MASCOTA
+
+CREATE OR REPLACE FUNCTION fn_total_tratamientos (p_id_mascota NUMBER)
+RETURN NUMBER IS
+    v_total NUMBER;
 BEGIN
-    INSERT INTO Dueno VALUES (p_id, p_nombre, p_apellido, p_tel, p_correo, p_dir);
-    COMMIT;
+    SELECT COUNT(*) INTO v_total
+    FROM Tratamiento t
+    JOIN Cita c ON t.IdCita = c.IdCita
+    WHERE c.IdMascota = p_id_mascota;
+    RETURN v_total;
+EXCEPTION
+    WHEN NO_DATA_FOUND THEN RETURN 0;
 END;
 /
 
--- 3. VISTA: Muestra las citas con datos de mascota y veterinario
+-- 5. VISTA: CITAS COMPLETAS
+
 CREATE OR REPLACE VIEW vw_citas_completas AS
-SELECT c.IdCita, m.Nombre AS Mascota, v.Nombre AS Veterinario, c.FechaHora, c.Motivo, c.Estado
+SELECT c.IdCita, m.Nombre AS Mascota, v.Nombre AS Veterinario, 
+       c.FechaHora, c.Motivo, c.Estado
 FROM Cita c
 JOIN Mascota m ON c.IdMascota = m.IdMascota
 JOIN Veterinario v ON c.IdVeterinario = v.IdVeterinario;
 /
 
--- 4. TRIGGER: Descuenta stock al asignar un medicamento
+-- 6. VISTA: MEDICAMENTOS CON STOCK BAJO
+
+CREATE OR REPLACE VIEW vw_medicamentos_stock_bajo AS
+SELECT IdMedicamento, Nombre, Stock, Precio, FechaVencimiento
+FROM Medicamento
+WHERE Stock < 10;
+/
+
+-- 7. PAQUETE: PKG_VETERINARIA
+
+CREATE OR REPLACE PACKAGE pkg_veterinaria AS
+    PROCEDURE registrar_cita (
+        p_id NUMBER, 
+        p_mascota NUMBER, 
+        p_vet NUMBER, 
+        p_fecha TIMESTAMP, 
+        p_motivo VARCHAR2
+    );
+    
+    PROCEDURE listar_duenos (
+        p_cursor OUT SYS_REFCURSOR
+    );
+    
+    PROCEDURE listar_citas (
+        p_cursor OUT SYS_REFCURSOR
+    );
+    
+    FUNCTION total_tratamientos (
+        p_id_mascota NUMBER
+    ) RETURN NUMBER;
+END pkg_veterinaria;
+/
+
+CREATE OR REPLACE PACKAGE BODY pkg_veterinaria AS
+
+    PROCEDURE registrar_cita (
+        p_id NUMBER, 
+        p_mascota NUMBER, 
+        p_vet NUMBER, 
+        p_fecha TIMESTAMP, 
+        p_motivo VARCHAR2
+    ) IS
+    BEGIN
+        INSERT INTO Cita (IdCita, IdMascota, IdVeterinario, FechaHora, Motivo, Estado) 
+        VALUES (p_id, p_mascota, p_vet, p_fecha, p_motivo, 'Programada');
+        COMMIT;
+    END;
+
+    PROCEDURE listar_duenos (
+        p_cursor OUT SYS_REFCURSOR
+    ) IS
+    BEGIN
+        OPEN p_cursor FOR
+        SELECT IdDueno, Nombre, Apellido, Telefono, Correo, Direccion FROM Dueno;
+    END;
+
+    PROCEDURE listar_citas (
+        p_cursor OUT SYS_REFCURSOR
+    ) IS
+    BEGIN
+        OPEN p_cursor FOR
+        SELECT IdCita, IdMascota, IdVeterinario, FechaHora, Motivo, Estado FROM Cita;
+    END;
+
+    FUNCTION total_tratamientos (
+        p_id_mascota NUMBER
+    ) RETURN NUMBER IS
+        v_total NUMBER;
+    BEGIN
+        SELECT COUNT(*) INTO v_total
+        FROM Tratamiento t
+        JOIN Cita c ON t.IdCita = c.IdCita
+        WHERE c.IdMascota = p_id_mascota;
+        RETURN v_total;
+    EXCEPTION
+        WHEN NO_DATA_FOUND THEN RETURN 0;
+    END;
+
+END pkg_veterinaria;
+/
+
+-- 8. TRIGGER: DESCONTAR STOCK
+
 CREATE OR REPLACE TRIGGER trg_descontar_stock
 AFTER INSERT ON TratamientoMedicamento
 FOR EACH ROW
@@ -143,38 +226,34 @@ BEGIN
 END;
 /
 
--- 5. PAQUETE (Cabecera y Cuerpo)
-CREATE OR REPLACE PACKAGE pkg_veterinaria AS
-    PROCEDURE registrar_cita (p_id NUMBER, p_mascota NUMBER, p_vet NUMBER, p_fecha TIMESTAMP, p_motivo VARCHAR2);
-END pkg_veterinaria;
-/
+-- 9. CURSOR EXPLÍCITO: RECORRER MASCOTAS Y MOSTRAR SUS TRATAMIENTOS
 
-CREATE OR REPLACE PACKAGE BODY pkg_veterinaria AS
-    PROCEDURE registrar_cita (p_id NUMBER, p_mascota NUMBER, p_vet NUMBER, p_fecha TIMESTAMP, p_motivo VARCHAR2) IS
-    BEGIN
-        INSERT INTO Cita VALUES (p_id, p_mascota, p_vet, p_fecha, p_motivo, 'Programada');
-        COMMIT;
-    END;
-END pkg_veterinaria;
-/
-
--- 6. CURSOR: Recorre las mascotas y muestra su edad calculada
 SET SERVEROUTPUT ON;
+
 DECLARE
-    CURSOR c_mascotas IS 
-        SELECT Nombre, FechaNacimiento FROM Mascota;
-    v_nombre Mascota.Nombre%TYPE;
-    v_fecha Mascota.FechaNacimiento%TYPE;
-    v_edad NUMBER;
+    CURSOR c_mascotas IS
+        SELECT m.IdMascota, m.Nombre AS NombreMascota, d.Nombre AS NombreDueno
+        FROM Mascota m
+        JOIN Dueno d ON m.IdDueno = d.IdDueno;
+    
+    v_id NUMBER;
+    v_mascota VARCHAR2(100);
+    v_dueno VARCHAR2(100);
+    v_total_trat NUMBER;
 BEGIN
     OPEN c_mascotas;
+    
     LOOP
-        FETCH c_mascotas INTO v_nombre, v_fecha;
+        FETCH c_mascotas INTO v_id, v_mascota, v_dueno;
         EXIT WHEN c_mascotas%NOTFOUND;
         
-        v_edad := TRUNC(MONTHS_BETWEEN(SYSDATE, v_fecha) / 12);
-        DBMS_OUTPUT.PUT_LINE('Mascota: ' || v_nombre || ' - Edad: ' || v_edad || ' años');
+        v_total_trat := fn_total_tratamientos(v_id);
+        
+        DBMS_OUTPUT.PUT_LINE('Mascota: ' || v_mascota || 
+                             ' | Dueño: ' || v_dueno || 
+                             ' | Tratamientos: ' || v_total_trat);
     END LOOP;
+    
     CLOSE c_mascotas;
 END;
 /
